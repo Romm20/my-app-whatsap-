@@ -18,6 +18,7 @@ export default function App() {
       <Stack.Screen name="Register" component={Register} />
       <Stack.Screen name="Main" component={Main} />
       <Stack.Screen name="Chat" component={Chat} />
+      <Stack.Screen name="ParametreCompte" component={ParametreCompte} />
 
     </Stack.Navigator>
 
