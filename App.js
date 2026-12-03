@@ -6,6 +6,7 @@ import Main from './Screens/Main';
 import Chat from './Screens/Chat';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import ParametreCompte from './Screens/Main/ParametreCompte';
 
 const Stack = createNativeStackNavigator(); 
 

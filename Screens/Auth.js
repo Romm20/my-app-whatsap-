@@ -6,6 +6,7 @@ const auth = firebase.auth();
   
 
 export default function Auth(props)
+
  {
   let email = "mohamedrommene16@gmail.com", password ="20052003"
 
@@ -48,7 +49,9 @@ export default function Auth(props)
 
 
       <Button  onPress={() => {auth.signInWithEmailAndPassword(email, password)
-        .then(() => {props.navigation.navigate('Main');})
+        .then(() => {
+          const USERID = auth.currentUser.uid;
+          props.navigation.navigate('Main', { USERID: USERID });})
         .catch((error) => {alert(error.message);});}} title="connect" ></Button>
 
 

@@ -9,35 +9,48 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import React, { useEffect } from "react";
+import { TouchableOpacity } from "react-native";
+import firebase from "../Config";
+import { ref } from "firebase/database";
 
-const messages = [
-  {
-    id: "1",
-    texte: "Salut, comment ça va ?",
-    type: "received",
-    heure: "10:20",
-  },
-  {
-    id: "2",
-    texte: "Salut ! Ça va bien, merci 😊",
-    type: "sent",
-    heure: "10:22",
-  },
-  {
-    id: "3",
-    texte: "Quoi de neuf ?",
-    type: "received",
-    heure: "10:23",
-  },
-  {
-    id: "4",
-    texte: "Tout va bien 😊",
-    type: "sent",
-    heure: "10:24",
-  },
-];
+const database = firebase.database();
+const ref_ListeDiscussions = database.ref("ListeDiscussions");
 
-export default function Chat() {
+export default function Chat(props) {
+  const { currentid, secondid } = props.route.params;
+
+  const idDiscussion =
+    currentid > secondid
+      ? currentid + secondid
+      : secondid + currentid;
+
+  const ref_une_discussion =
+    ref_ListeDiscussions.child(idDiscussion);
+
+  const ref_LesMessages =
+    ref_une_discussion.child("LesMessages");
+
+  const [message, setMessage] = React.useState("");
+  const [data, setData] = React.useState([]);
+
+  // Lecture des messages depuis Firebase
+  useEffect(() => {
+    ref_LesMessages.on("value", (snapshot) => {
+      var d = [];
+
+      snapshot.forEach((un_message) => {
+        d.push(un_message.val());
+      });
+
+      setData(d);
+    });
+
+    return () => {
+      ref_LesMessages.off();
+    };
+  }, []);
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -48,50 +61,91 @@ export default function Chat() {
             style={styles.avatar}
           />
 
-          <View>
-            <Text style={styles.nom}>Nom du contact</Text>
-            <Text style={styles.status}>En ligne</Text>
+          <View style={styles.contactInfo}>
+            <Text style={styles.nom}>
+              Nom du contact
+            </Text>
+
+            <View style={styles.statusContainer}>
+              <View style={styles.statusDot} />
+
+              <Text style={styles.status}>
+                En ligne
+              </Text>
+            </View>
           </View>
         </View>
 
         <View style={styles.headerActions}>
-          <Ionicons
-            name="call-outline"
-            size={22}
-            color="#C49A35"
-          />
-          <Ionicons
-            name="ellipsis-vertical"
-            size={22}
-            color="#555"
-          />
+          <TouchableOpacity style={styles.headerButton}>
+            <Ionicons
+              name="call-outline"
+              size={22}
+              color="#16A34A"
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.headerButton}>
+            <Ionicons
+              name="ellipsis-vertical"
+              size={22}
+              color="#2563EB"
+            />
+          </TouchableOpacity>
         </View>
       </View>
 
       {/* Liste des messages */}
       <FlatList
-        data={messages}
+        data={data}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.messagesContent}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.message,
-              item.type === "sent"
-                ? styles.messageSent
-                : styles.messageReceived,
-            ]}
-          >
-            <Text style={styles.messageText}>
-              {item.texte}
-            </Text>
+        renderItem={({ item }) => {
+          const lemien = item.sender == currentid;
 
-            <Text style={styles.messageTime}>
-              {item.heure}
-            </Text>
-          </View>
-        )}
+          return (
+            <View
+              style={[
+                styles.messageRow,
+                lemien
+                  ? styles.rowSent
+                  : styles.rowReceived,
+              ]}
+            >
+              {/* Photo devant le message reçu */}
+              {!lemien && (
+                <Image
+                  source={require("../assets/profile.png")}
+                  style={styles.messageAvatar}
+                />
+              )}
+
+              {/* Bulle du message */}
+              <View
+                style={[
+                  styles.message,
+                  lemien
+                    ? styles.messageSent
+                    : styles.messageReceived,
+                ]}
+              >
+                <Text style={styles.messageText}>
+                  {item.valeur}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.messageTime,
+                    lemien && styles.messageTimeSent,
+                  ]}
+                >
+                  {item.time}
+                </Text>
+              </View>
+            </View>
+          );
+        }}
       />
 
       {/* Zone de saisie */}
@@ -99,24 +153,48 @@ export default function Chat() {
         <View style={styles.inputBox}>
           <Ionicons
             name="happy-outline"
-            size={23}
-            color="#C49A35"
+            size={24}
+            color="#16A34A"
           />
 
           <TextInput
-            placeholder="Votre message..."
-            placeholderTextColor="#999"
+            placeholder="Écrire un message..."
+            placeholderTextColor="#94A3B8"
             style={styles.input}
+            value={message}
+            onChangeText={(txt) => setMessage(txt)}
+          />
+
+          <Ionicons
+            name="attach-outline"
+            size={23}
+            color="#2563EB"
           />
         </View>
 
-        <View style={styles.sendButton}>
+        <TouchableOpacity
+          onPress={() => {
+            const key = ref_LesMessages.push().key;
+            const ref_un_message =
+              ref_LesMessages.child(key);
+
+            ref_un_message.set({
+              id: key,
+              type: "text",
+              valeur: message,
+              time: new Date().toLocaleTimeString(),
+              sender: currentid,
+              reciver: secondid,
+            });
+          }}
+          style={styles.sendButton}
+        >
           <Ionicons
             name="send"
             size={21}
             color="#FFFFFF"
           />
-        </View>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -125,19 +203,21 @@ export default function Chat() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F6FA",
+    backgroundColor: "#F1F5F9",
   },
 
+  // Header
   header: {
+    marginTop: 45,
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 15,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    elevation: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEEEEE",
+    borderBottomColor: "#E2E8F0",
+    elevation: 3,
   },
 
   headerLeft: {
@@ -148,71 +228,130 @@ const styles = StyleSheet.create({
   avatar: {
     width: 48,
     height: 48,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: "#C49A35",
+    borderRadius: 24,
     marginRight: 12,
+    borderWidth: 2,
+    borderColor: "#DCFCE7",
+  },
+
+  contactInfo: {
+    justifyContent: "center",
   },
 
   nom: {
-    fontSize: 17,
-    fontWeight: "bold",
-    color: "#222",
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+
+  statusContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 5,
+  },
+
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#16A34A",
+    marginRight: 6,
   },
 
   status: {
     fontSize: 12,
-    color: "#44B878",
-    marginTop: 3,
+    color: "#64748B",
   },
 
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 15,
+    gap: 12,
   },
 
+  headerButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#F8FAFC",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Messages
   messagesContent: {
-    padding: 15,
-    paddingBottom: 20,
+    paddingHorizontal: 14,
+    paddingTop: 20,
+    paddingBottom: 25,
+  },
+
+  messageRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    marginBottom: 14,
+  },
+
+  rowSent: {
+    justifyContent: "flex-end",
+  },
+
+  rowReceived: {
+    justifyContent: "flex-start",
+  },
+
+  messageAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: 8,
+    marginBottom: 2,
+    borderWidth: 1,
+    borderColor: "#DBEAFE",
   },
 
   message: {
-    maxWidth: "80%",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    marginBottom: 12,
+    maxWidth: "78%",
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    borderRadius: 18,
   },
 
   messageSent: {
-    alignSelf: "flex-end",
-    backgroundColor: "#C49A35",
+    backgroundColor: "#16A34A",
+    borderBottomRightRadius: 5,
   },
 
   messageReceived: {
-    alignSelf: "flex-start",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#2563EB",
+    borderBottomLeftRadius: 5,
   },
 
   messageText: {
     fontSize: 15,
-    color: "#333",
+    lineHeight: 21,
+    color: "#FFFFFF",
   },
 
   messageTime: {
-    fontSize: 11,
-    color: "#777",
+    fontSize: 10,
+    color: "#DBEAFE",
     textAlign: "right",
-    marginTop: 5,
+    marginTop: 6,
   },
 
+  messageTimeSent: {
+    color: "#DCFCE7",
+  },
+
+  // Zone de saisie
   inputArea: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: "#F5F6FA",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
     gap: 10,
   },
 
@@ -220,25 +359,26 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 25,
-    paddingHorizontal: 14,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 28,
+    paddingHorizontal: 15,
     height: 52,
-    gap: 12,
-    elevation: 2,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
 
   input: {
     flex: 1,
     fontSize: 15,
-    color: "#333",
+    color: "#1E293B",
   },
 
   sendButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 18,
-    backgroundColor: "#C49A35",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#16A34A",
     justifyContent: "center",
     alignItems: "center",
     elevation: 3,

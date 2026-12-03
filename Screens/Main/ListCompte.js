@@ -1,80 +1,170 @@
 
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native'
-import React from 'react'
-import { Image } from 'react-native'
-import { Ionicons } from '@expo/vector-icons'
-import { TouchableOpacity } from 'react-native'
-import { TouchableHighlight } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  Image,
+  TouchableOpacity,
+} from 'react-native';
 
+import React, { useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 
-const data = [
-  {nom:"test", Psuedo: 'test', numero: '123456789' },
-  {nom:"test2", Psuedo: 'test2', numero: '987654321' },
-  {nom:"test3", Psuedo: 'test3', numero: '456789123' },
-];
+import firebase from '../../Config';
+
+const database = firebase.database();
+const ref_ListeComptes = database.ref('LesComptes');
 
 export default function ListCompte(props) {
-      const navigation = useNavigation()
+  const USERID = props.route.params?.USERID;
+
+  const navigation = useNavigation();
+
+  const [data, setData] = useState([]);
+  const [recherche, setRecherche] = useState('');
+
+  // Lecture de la liste des comptes Firebase
+  useEffect(() => {
+    const listener = (snapshot) => {
+      const d = [];
+
+      snapshot.forEach((un_compte) => {
+        const compte = un_compte.val();
+
+        d.push({
+          USERID: un_compte.key,
+          ...compte,
+        });
+      });
+
+      setData(d);
+    };
+
+    ref_ListeComptes.on('value', listener);
+
+    return () => {
+      ref_ListeComptes.off('value', listener);
+    };
+  }, []);
+
+  // Filtrer les comptes
+  const comptesFiltres = data.filter((item) => {
+    // Ne pas afficher le compte connecté
+    if (item.USERID === USERID) {
+      return false;
+    }
+
+    const nom = item.nom || '';
+    const pseudo = item.Pseudo || item.Psuedo || '';
+    const numero = item.numero || '';
+
+    const texteRecherche = recherche.toLowerCase();
+
+    return (
+      nom.toLowerCase().includes(texteRecherche) ||
+      pseudo.toLowerCase().includes(texteRecherche) ||
+      numero.toLowerCase().includes(texteRecherche)
+    );
+  });
+
   return (
     <View style={styles.container}>
-
       <TextInput
-        placeholder='Rechercher un compte'
+        placeholder="Rechercher un compte"
+        placeholderTextColor="#999"
         style={styles.search}
+        value={recherche}
+        onChangeText={(txt) => setRecherche(txt)}
       />
 
       <FlatList
-        data={data}
-        keyExtractor={(item, index) => index.toString()}
+        data={comptesFiltres}
+        keyExtractor={(item) => item.USERID}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            Aucun compte trouvé
+          </Text>
+        }
         renderItem={({ item }) => {
+          const pseudo = item.Pseudo || item.Psuedo || '';
+
           return (
-           <TouchableOpacity style={styles.account} activeOpacity={0.7}>
+            <View style={styles.account}>
+              <Image
+                source={require('../../assets/profile.png')}
+                style={styles.profile}
+              />
 
-  <Image
-    source={require('../../assets/profile.png')}
-    style={styles.profile}
-  />
+              <View style={styles.info}>
+                <Text style={styles.name}>
+                  {item.nom || 'Sans nom'}
+                </Text>
 
-  <TouchableOpacity style={styles.info} activeOpacity={0.7}>
-    <Text style={styles.name}>{item.nom}</Text>
-    <Text style={styles.pseudo}>{item.Psuedo}</Text>
-    <Text style={styles.number}>{item.numero}</Text>
-  </TouchableOpacity>
+                <Text style={styles.pseudo}>
+                  {pseudo}
+                </Text>
 
-  <View style={styles.icons}>
+                <Text style={styles.number}>
+                  {item.numero || ''}
+                </Text>
+              </View>
 
-    <TouchableOpacity style={styles.iconCall} activeOpacity={0.6}>
-      <Ionicons name="call" size={20} color="#16A34A" />
-    </TouchableOpacity>
+              <View style={styles.icons}>
+                <TouchableOpacity
+                  style={styles.iconCall}
+                  activeOpacity={0.6}
+                >
+                  <Ionicons
+                    name="call"
+                    size={20}
+                    color="#16A34A"
+                  />
+                </TouchableOpacity>
 
-    <TouchableOpacity style={styles.iconSms} activeOpacity={0.6}>
-      <Ionicons name="mail" size={20} color="#2563EB" />
-    </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.iconSms}
+                  activeOpacity={0.6}
+                >
+                  <Ionicons
+                    name="mail"
+                    size={20}
+                    color="#2563EB"
+                  />
+                </TouchableOpacity>
 
-   <TouchableOpacity
-  style={styles.iconChat}
-  activeOpacity={0.6}
-  onPress={() => navigation.navigate('Chat')}
->
-  <Ionicons name="chatbubble" size={20} color="#9333EA" />
-</TouchableOpacity>
-
-  </View>
-
-</TouchableOpacity>
-          )
+                <TouchableOpacity
+                  style={styles.iconChat}
+                  activeOpacity={0.6}
+                  onPress={() => {
+                    navigation.navigate('Chat', {
+                      currentid: USERID,
+                      secondid: item.USERID,
+                    });
+                  }}
+                >
+                  <Ionicons
+                    name="chatbubble"
+                    size={20}
+                    color="#9333EA"
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
         }}
       />
 
-      <Text style={styles.footer}>ListCompte</Text>
-
+      <Text style={styles.footer}>
+        ListCompte
+      </Text>
     </View>
-  )
+  );
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
@@ -164,10 +254,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  empty: {
+    textAlign: 'center',
+    color: '#64748B',
+    marginTop: 30,
+    fontSize: 15,
+  },
+
   footer: {
     textAlign: 'center',
     color: '#64748B',
     marginTop: 10,
   },
-
-})
+});

@@ -10,7 +10,8 @@ import ParametreCompte from './Main/ParametreCompte'
 
 const Tab = createBottomTabNavigator()
 
-export default function Navigation() {
+export default function Main(props) {
+  const USERID = props.route.params?.USERID;
   return (
 
     <Tab.Navigator
@@ -61,18 +62,21 @@ export default function Navigation() {
       <Tab.Screen
         name="ListCompte"
         component={ListCompte}
+        initialParams={{ USERID: USERID }}
         options={{ title: 'Contacts' }}
       />
 
       <Tab.Screen
         name="GroupDisc"
         component={GroupDisc}
+        
         options={{ title: 'Discussions' }}
       />
 
       <Tab.Screen
         name="ParametreCompte"
         component={ParametreCompte}
+        initialParams={{ USERID: USERID }}
         options={{ title: 'Paramètres' }}
       />
 

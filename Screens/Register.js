@@ -55,8 +55,9 @@ export default function Register (props)
 
 
       <Button onPress={() => {if (password == confirmPassword) {auth.createUserWithEmailAndPassword(email, password)
-      .then(()=>{const user = auth.currentUser.uid;
-        props.navigation.navigate('Main')})
+      .then(()=>{
+        const USERID = auth.currentUser.uid;
+        props.navigation.navigate('ParametreCompte', { USERID: USERID });})
       .catch((error)=>{alert(error.message)})} 
       else 
       {alert("passwords don't match")}}} title="Register" ></Button>
